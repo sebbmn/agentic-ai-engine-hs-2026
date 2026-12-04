@@ -47,6 +47,9 @@ DEFAULT_AGENT_ID: str = os.getenv("DEFAULT_AGENT_ID", "greeting_agent")
 # gemini-3.5-flash is the newest Flash available in europe-west3).
 DEFAULT_LLM_MODEL: str = os.getenv("DEFAULT_LLM_MODEL", "gemini-3.5-flash")
 
+# URL of the weather MCP server (streamable HTTP endpoint, see mcp_servers/weather).
+WEATHER_MCP_URL: str = os.getenv("WEATHER_MCP_URL", "http://localhost:8001/mcp")
+
 # Embedding model for Memory Bank similarity search. gemini-embedding-2 is not served
 # in single EU regions, only via the "eu" multi-region endpoint (processing stays in the EU).
 # Only applied when the Agent Runtime is created — an existing one keeps its model.

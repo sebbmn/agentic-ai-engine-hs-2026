@@ -10,6 +10,7 @@ from google.adk.agents import LlmAgent
 
 from app.agent_repo.greeting_agent import greeting_agent
 from app.agent_repo.summarizer_agent import summarizer_agent
+from app.agent_repo.weather_agent import weather_agent
 
 
 AGENT_REGISTRY: dict[str, dict] = {
@@ -25,6 +26,12 @@ AGENT_REGISTRY: dict[str, dict] = {
         "description": "Summarizes texts and uploaded documents.",
         "icon": "📝",
         "has_artifacts": True,
+    },
+    "weather_agent": {
+        "agent": weather_agent,
+        "label": "Weather",
+        "description": "Answers weather questions via the weather MCP server.",
+        "icon": "🌤️",
     },
 }
 

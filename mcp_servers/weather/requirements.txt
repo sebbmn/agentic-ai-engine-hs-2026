@@ -1,0 +1,2 @@
+# MCP Python SDK (server uses FastMCP from the 1.x API)
+mcp>=1.24,<2
