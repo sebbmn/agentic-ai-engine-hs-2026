@@ -87,6 +87,14 @@ USE_ENTERPRISE: bool = os.getenv(
     "GOOGLE_GENAI_USE_ENTERPRISE", os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "TRUE")
 ).upper() == "TRUE"
 
+# google-genai reads backend/project/location only from os.environ and falls back to
+# the API-key backend when the flag is unset. Export the resolved values so the SDK
+# always agrees with this config (explicitly set env vars are left untouched).
+os.environ.setdefault("GOOGLE_GENAI_USE_ENTERPRISE", "TRUE" if USE_ENTERPRISE else "FALSE")
+if USE_ENTERPRISE:
+    os.environ.setdefault("GOOGLE_CLOUD_PROJECT", GOOGLE_CLOUD_PROJECT)
+    os.environ.setdefault("GOOGLE_CLOUD_LOCATION", GOOGLE_CLOUD_LOCATION)
+
 
 def publisher_model(model: str, location: str | None = None) -> str:
     """Return the full publisher-model resource name for *model*."""

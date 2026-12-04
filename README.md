@@ -210,6 +210,10 @@ Required variables:
 - `GOOGLE_APPLICATION_CREDENTIALS` — path to your ADC credentials file
 - `GOOGLE_CLOUD_PROJECT` — your GCP project ID
 - `GOOGLE_CLOUD_STORAGE_BUCKET` — your Cloud Storage bucket name
+- `GOOGLE_CLOUD_LOCATION` — region for Gemini (default `europe-west3`)
+- `GOOGLE_GENAI_USE_ENTERPRISE=TRUE` — use Gemini via your GCP project (ADC) instead of an API key
+
+> **Note:** The app loads `.env` automatically. If you `export` variables in your shell instead, set all of the above.
 
 ## 6. Run the Application locally
 
