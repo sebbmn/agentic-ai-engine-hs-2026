@@ -73,6 +73,73 @@ async def download_artifact(
     )
 
 
+def _shorten(value: object, limit: int = 300) -> str:
+    """Return ``value`` as a string, truncated to ``limit`` characters."""
+    text = value if isinstance(value, str) else repr(value)
+    return text if len(text) <= limit else text[:limit] + f"… (+{len(text) - limit} chars)"
+
+
+def _describe_part(part) -> dict:
+    """Compact, JSON-friendly description of one event content part."""
+    if part.text:
+        return {"text": _shorten(part.text)}
+    if part.function_call:
+        return {"function_call": part.function_call.name, "args": _shorten(part.function_call.args)}
+    if part.function_response:
+        return {
+            "function_response": part.function_response.name,
+            "response": _shorten(part.function_response.response),
+        }
+    if part.file_data:
+        return {"file": part.file_data.file_uri, "mime_type": part.file_data.mime_type}
+    if part.inline_data:
+        return {"inline_data": part.inline_data.mime_type, "bytes": len(part.inline_data.data or b"")}
+    return {"other": _shorten(part.model_dump(exclude_none=True))}
+
+
+@agent_router.get("/session")
+async def get_session(agent_id: str = Query(..., description="Agent ID")) -> dict:
+    """Debug view of the agent's current session: state and event history.
+
+    State is shown as stored by the session service: session keys plus the
+    merged ``user:`` and ``app:`` keys (``temp:`` keys are never persisted).
+    """
+    session_id = session_handler._agent_session_mapping.get(agent_id)
+    if not session_id:
+        return {"error": f"No session yet for agent '{agent_id}'."}
+
+    session = await session_handler.service.get_session(
+        app_name=f"{agent_id}_app",
+        user_id=config.USER_ID,
+        session_id=session_id,
+    )
+    if session is None:
+        return {"error": f"Session '{session_id}' not found."}
+
+    events = []
+    for index, event in enumerate(session.events):
+        entry: dict = {
+            "index": index,
+            "author": event.author,
+            "invocation_id": event.invocation_id,
+            "timestamp": event.timestamp,
+            "parts": [_describe_part(p) for p in (event.content.parts or [])] if event.content else [],
+        }
+        if event.actions and event.actions.state_delta:
+            entry["state_delta"] = event.actions.state_delta
+        events.append(entry)
+
+    return {
+        "session_id": session.id,
+        "app_name": session.app_name,
+        "user_id": session.user_id,
+        "last_update_time": session.last_update_time,
+        "state": session.state,
+        "event_count": len(events),
+        "events": events,
+    }
+
+
 @agent_router.get("/memories")
 async def get_memories(
     agent_id: str = Query(..., description="Agent ID"),

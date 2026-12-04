@@ -18,6 +18,12 @@ from app.agent_repo.summarizer_agent.prompt import (
     SUMMARIZER_AGENT_INSTRUCTION,
     URL_CONTEXT_AGENT_INSTRUCTION,
 )
+from app.agent_repo.summarizer_agent.state import (
+    LAST_SUMMARY_KEY,
+    count_turn,
+    get_summary_stats,
+    save_summary_preferences,
+)
 
 
 # Gemini built-in tools can't be combined with other tools in one agent.
@@ -49,7 +55,14 @@ summarizer = LlmAgent(
         # Plain Python function tool: fetches the page on *our* server and returns
         # its text. ADK builds the tool schema from the signature and docstring.
         load_web_page,
+        # State tools: write/read session state via ToolContext (see state.py).
+        save_summary_preferences,
+        get_summary_stats,
     ],
+    # State: the final answer of each turn is saved as state["last_summary"].
+    output_key=LAST_SUMMARY_KEY,
+    # State: a callback that updates counters after every turn.
+    after_agent_callback=count_turn,
 )
 
 

@@ -223,6 +223,15 @@ class AgentTeamHandler:
                 session_id=self.session_id,
                 new_message=user_message,
             ):
+                # Log which event changed which state keys (state is only
+                # updated through events: event.actions.state_delta)
+                if event.actions and event.actions.state_delta:
+                    logger.info(
+                        "State change",
+                        author=event.author,
+                        state_delta=event.actions.state_delta,
+                    )
+
                 # Extract text from event content parts
                 if event.content and event.content.parts:
                     text = "".join(
