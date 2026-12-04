@@ -22,8 +22,9 @@ AGENT_REGISTRY: dict[str, dict] = {
     "summarizer_agent": {
         "agent": summarizer_agent,
         "label": "Summarizer",
-        "description": "Summarizes uploaded files.",
+        "description": "Summarizes texts and uploaded documents.",
         "icon": "📝",
+        "has_artifacts": True,
     },
 }
 
@@ -47,6 +48,9 @@ def list_agents() -> list[dict]:
             "label": meta["label"],
             "description": meta["description"],
             "icon": meta["icon"],
+            "has_artifacts": meta.get("has_artifacts", False),
+            "has_memory": meta.get("has_memory", False),
+            "has_rag": meta.get("has_rag", False),
         }
         for agent_id, meta in AGENT_REGISTRY.items()
     ]

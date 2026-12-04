@@ -130,7 +130,8 @@ class AgentTeamHandler:
                         decoded = data.decode("latin-1")
                     parts.append(Part(text=f"[File: {name}]\n{decoded}"))
                 else:
-                    parts.append(Part(inline_data={"mime_type": mime, "data": data}))
+                    # display_name becomes the artifact filename (SaveFilesAsArtifactsPlugin)
+                    parts.append(Part(inline_data={"mime_type": mime, "data": data, "display_name": name}))
 
         if text:
             parts.append(Part(text=text))
