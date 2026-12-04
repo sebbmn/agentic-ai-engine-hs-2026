@@ -12,7 +12,8 @@ license = {text = "MIT"}
 dependencies = [
     "google-auth>=2.50.0",
     # [mcp]: MCP client support (McpToolset) for connecting to MCP servers
-    "google-adk[otel,mcp]>=2.14.1",
+    # [a2a]: A2A support (RemoteA2aAgent) for talking to external agents
+    "google-adk[otel,mcp,a2a]>=2.14.1",
     "google-cloud-agentplatform[agent-engines]>=2.9.0,<3",
     "google-cloud-storage>=3.10.1",
     "google-genai>=2.34.0,<3",

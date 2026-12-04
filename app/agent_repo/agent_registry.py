@@ -9,7 +9,7 @@ To add a new agent:
 from google.adk.agents import BaseAgent
 
 from app.agent_repo.greeting_agent import greeting_agent
-from app.agent_repo.summarizer_agent import summarizer_agent
+from app.agent_repo.summarizer_agent import MEMBERS as SUMMARIZER_MEMBERS, summarizer_agent
 from app.agent_repo.weather_agent import weather_agent
 from app.agent_repo.pitch_panel_agent import MEMBERS as PITCH_PANEL_MEMBERS, pitch_panel_agent
 
@@ -24,9 +24,15 @@ AGENT_REGISTRY: dict[str, dict] = {
     "summarizer_agent": {
         "agent": summarizer_agent,
         "label": "Summarizer",
-        "description": "Summarizes texts and uploaded documents.",
+        "description": "Summarizes texts, documents and web pages; an external critic reviews each summary.",
         "icon": "📝",
         "has_artifacts": True,
+        "members": SUMMARIZER_MEMBERS,
+        # Static intro: otherwise "Hello" would be summarized and then critiqued.
+        "intro": (
+            "📝 Hi! Paste a text, upload a file, share a URL or name a topic and I'll summarize it. "
+            "An external **critic agent** (connected via A2A) then reviews every summary."
+        ),
     },
     "weather_agent": {
         "agent": weather_agent,

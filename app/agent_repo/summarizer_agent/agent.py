@@ -1,6 +1,13 @@
-"""Summarizer agent – summarizes pasted texts, uploaded documents and web content."""
+"""Summarizer agent – summarizes pasted texts, uploaded documents and web content,
+then gets the summary reviewed by an external critic agent (A2A).
 
-from google.adk.agents import LlmAgent
+    summarizer_agent (SequentialAgent)
+    ├─ summarizer        LlmAgent with file/web tools  → writes the summary
+    └─ summary_critic    RemoteA2aAgent                → external agent reviews it
+"""
+
+from google.adk.agents import LlmAgent, SequentialAgent
+from google.adk.agents.remote_a2a_agent import AGENT_CARD_WELL_KNOWN_PATH, RemoteA2aAgent
 from google.adk.tools import load_artifacts, url_context
 from google.adk.tools.agent_tool import AgentTool
 from google.adk.tools.google_search_tool import GoogleSearchTool
@@ -25,8 +32,8 @@ url_context_agent = LlmAgent(
 )
 
 
-summarizer_agent = LlmAgent(
-    name="summarizer_agent",
+summarizer = LlmAgent(
+    name="summarizer",
     model=config.DEFAULT_LLM_MODEL,
     description="Agent that summarizes texts, uploaded documents and web content.",
     instruction=SUMMARIZER_AGENT_INSTRUCTION,
@@ -44,3 +51,28 @@ summarizer_agent = LlmAgent(
         load_web_page,
     ],
 )
+
+
+# External agent, running as its own service and reached via A2A. ADK reads its
+# agent card, then sends the conversation (request, source, tool results and the
+# summary) as an A2A message. Session state is NOT shared across A2A.
+summary_critic = RemoteA2aAgent(
+    name="summary_critic",
+    description="External agent that reviews the summary and returns scores and a verdict.",
+    agent_card=f"{config.SUMMARY_CRITIC_URL.rstrip('/')}{AGENT_CARD_WELL_KNOWN_PATH}",
+)
+
+
+# Same ID as before, so the UI (upload button, artifacts panel) keeps working.
+summarizer_agent = SequentialAgent(
+    name="summarizer_agent",
+    description="Summarizes texts, documents and web content; an external critic reviews each summary.",
+    sub_agents=[summarizer, summary_critic],
+)
+
+
+# Display names and icons for the chat UI (one bubble per team member).
+MEMBERS: dict[str, dict] = {
+    "summarizer": {"label": "Summarizer", "icon": "📝"},
+    "summary_critic": {"label": "Critic (A2A)", "icon": "🧐"},
+}
