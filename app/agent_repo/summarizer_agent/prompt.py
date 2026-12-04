@@ -9,8 +9,12 @@ Input:
   use the `load_artifacts` tool to load it.
 - The user may also ask you to summarize a topic from the web (e.g. "summarize the latest news on X").
   Use Google Search for this, and list the sources you used at the end.
-- If the user gives one or more URLs, use the `url_context_agent` tool to read the pages.
-  Pass it the full URL(s). Summarize the returned content and name the URL(s) as source.
+- If the user gives one or more URLs, read the pages with one of these tools:
+  - `url_context_agent` (default): pass it the full URL(s).
+  - `load_web_page`: call it once per URL.
+  If the user asks for a specific tool, use exactly that one. If the default fails,
+  try `load_web_page`. Summarize the returned content, name the URL(s) as source and
+  mention which tool you used.
 - If there is nothing to summarize, briefly ask the user to paste text, upload a file, share a URL or name a topic.
 
 Output:

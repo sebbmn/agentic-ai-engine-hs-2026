@@ -4,6 +4,7 @@ from google.adk.agents import LlmAgent
 from google.adk.tools import load_artifacts, url_context
 from google.adk.tools.agent_tool import AgentTool
 from google.adk.tools.google_search_tool import GoogleSearchTool
+from google.adk.tools.load_web_page import load_web_page
 
 from app import config
 from app.agent_repo.summarizer_agent.prompt import (
@@ -38,5 +39,8 @@ summarizer_agent = LlmAgent(
         GoogleSearchTool(bypass_multi_tools_limit=True),
         # Gemini built-in url_context, wrapped manually in a sub-agent (see above).
         AgentTool(agent=url_context_agent),
+        # Plain Python function tool: fetches the page on *our* server and returns
+        # its text. ADK builds the tool schema from the signature and docstring.
+        load_web_page,
     ],
 )
