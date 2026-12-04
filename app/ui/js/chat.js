@@ -495,10 +495,11 @@ function appendMessage(role, author, text, agentId) {
   var iconHtml = "";
   if (role === "agent") {
     var lookupId = agentId || selectedAgentId;
-    // Sub-agents of a team are not registered; fall back to the team's icon
+    // Team members use their own icon; otherwise fall back to the team's icon
+    var member = teamMember(lookupId);
     var agentMeta = agents.find(function (a) { return a.id === lookupId; })
                  || agents.find(function (a) { return a.id === selectedAgentId; });
-    var icon = agentMeta ? agentMeta.icon : "\uD83E\uDD16";
+    var icon = member ? member.icon : (agentMeta ? agentMeta.icon : "\uD83E\uDD16");
     iconHtml = '<span class="message-icon">' + icon + '</span>';
   } else if (role === "user") {
     iconHtml = '<span class="message-icon">😊</span>';
@@ -538,8 +539,19 @@ function escapeHtml(str) {
  */
 function friendlyAgentName(author) {
   if (!author) return "Agent";
+  var member = teamMember(author);
+  if (member) return member.label;
   var meta = agents.find(function (a) { return a.id === author; });
   return meta ? meta.label + " Agent" : author.replace(/_/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+}
+
+/**
+ * Look up display metadata ({label, icon}) of a team member (sub-agent)
+ * of the currently selected agent, or null if it is not a team member.
+ */
+function teamMember(author) {
+  var team = agents.find(function (a) { return a.id === selectedAgentId; });
+  return (team && team.members && team.members[author]) || null;
 }
 
 // ── Keyboard shortcut ───────────────────────────────────────

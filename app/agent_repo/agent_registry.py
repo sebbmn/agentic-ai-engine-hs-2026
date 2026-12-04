@@ -11,7 +11,7 @@ from google.adk.agents import BaseAgent
 from app.agent_repo.greeting_agent import greeting_agent
 from app.agent_repo.summarizer_agent import summarizer_agent
 from app.agent_repo.weather_agent import weather_agent
-from app.agent_repo.pitch_panel_agent import pitch_panel_agent
+from app.agent_repo.pitch_panel_agent import MEMBERS as PITCH_PANEL_MEMBERS, pitch_panel_agent
 
 
 AGENT_REGISTRY: dict[str, dict] = {
@@ -39,12 +39,14 @@ AGENT_REGISTRY: dict[str, dict] = {
         "label": "Pitch Panel",
         "description": "Pitch your startup idea to a panel of AI investors.",
         "icon": "🦈",
+        # Display names/icons of the team members (one chat bubble each).
+        "members": PITCH_PANEL_MEMBERS,
         # Shown by the UI instead of asking the agent to introduce itself
         # (a team would treat "Hello" as a pitch and run the whole workflow).
         "intro": (
             "🦈 Welcome to the **Pitch Panel**! Pitch your startup idea in a few sentences. "
-            "Our market analyst checks it against reality, three investors judge it, "
-            "and the host announces the verdict."
+            "Our market analyst checks it against reality, Victoria, Sam and Felix judge it "
+            "and debate it out, and the host announces the verdict."
         ),
     },
 }
@@ -63,6 +65,7 @@ def list_agents() -> list[dict]:
     ``has_memory`` and ``has_rag``; when set to True it shows the
     corresponding panel for that agent. If ``intro`` is set, the UI shows
     it as a static welcome message instead of prompting the agent.
+    ``members`` maps sub-agent names of a team to display labels/icons.
     """
     return [
         {
@@ -74,6 +77,7 @@ def list_agents() -> list[dict]:
             "has_memory": meta.get("has_memory", False),
             "has_rag": meta.get("has_rag", False),
             "intro": meta.get("intro"),
+            "members": meta.get("members", {}),
         }
         for agent_id, meta in AGENT_REGISTRY.items()
     ]

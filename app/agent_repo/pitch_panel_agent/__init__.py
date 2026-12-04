@@ -1,3 +1,3 @@
-from .agent import pitch_panel_agent
+from .agent import MEMBERS, pitch_panel_agent
 
-__all__ = ["pitch_panel_agent"]
+__all__ = ["MEMBERS", "pitch_panel_agent"]
