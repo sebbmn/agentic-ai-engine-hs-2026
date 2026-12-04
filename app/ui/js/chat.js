@@ -390,6 +390,12 @@ function handleServerMessage(data) {
       var name = agentMeta ? agentMeta.label : data.agent_id;
       appendMessage("system", "System", "\uD83E\uDD16 Switched to " + name + " Agent");
 
+      // Agents with a static intro (e.g. agent teams) are not prompted
+      if (agentMeta && agentMeta.intro) {
+        appendMessage("agent", name + " Agent", agentMeta.intro, data.agent_id);
+        return;
+      }
+
       typingEl.classList.add("visible");
       sendBtn.disabled = true;
       userInput.disabled = true;
@@ -430,8 +436,10 @@ function handleServerMessage(data) {
   // partial or final – stream into the agent bubble
   typingEl.classList.remove("visible");
 
-  if (!currentAgentBubble) {
+  // New bubble per agent: in agent teams several agents answer in one turn
+  if (!currentAgentBubble || currentAgentBubble.dataset.author !== data.author) {
     currentAgentBubble = appendMessage("agent", friendlyAgentName(data.author), data.content, data.author);
+    currentAgentBubble.dataset.author = data.author;
   } else {
     var contentNode = currentAgentBubble.querySelector(".content");
     contentNode.innerHTML = renderMarkdown(data.content);
@@ -487,7 +495,9 @@ function appendMessage(role, author, text, agentId) {
   var iconHtml = "";
   if (role === "agent") {
     var lookupId = agentId || selectedAgentId;
-    var agentMeta = agents.find(function (a) { return a.id === lookupId; });
+    // Sub-agents of a team are not registered; fall back to the team's icon
+    var agentMeta = agents.find(function (a) { return a.id === lookupId; })
+                 || agents.find(function (a) { return a.id === selectedAgentId; });
     var icon = agentMeta ? agentMeta.icon : "\uD83E\uDD16";
     iconHtml = '<span class="message-icon">' + icon + '</span>';
   } else if (role === "user") {
