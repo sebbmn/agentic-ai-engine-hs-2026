@@ -43,9 +43,10 @@ class AgentTeamHandler:
                 app=agent_app,
                 session_service=self._session_handler.service,
                 artifact_service=artifact_service_handler.service,
+                # Used by the memory tools (load/preload) and by callbacks
+                # that save the session to memory.
+                memory_service=memory_bank_handler.service,
             )
-            if memory_bank_handler.service is not None:
-                runner_kwargs["memory_service"] = memory_bank_handler.service
 
             self.runner = Runner(**runner_kwargs)
 
@@ -88,9 +89,8 @@ class AgentTeamHandler:
             app=agent_app,
             session_service=self._session_handler.service,
             artifact_service=artifact_service_handler.service,
+            memory_service=memory_bank_handler.service,
         )
-        if memory_bank_handler.service is not None:
-            runner_kwargs["memory_service"] = memory_bank_handler.service
         self.runner = Runner(**runner_kwargs)
         logger.info("Created new session", agent_id=self.agent_id, session_id=self.session_id)
         return self.session_id

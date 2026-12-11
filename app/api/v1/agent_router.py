@@ -143,13 +143,14 @@ async def get_session(agent_id: str = Query(..., description="Agent ID")) -> dic
 @agent_router.get("/memories")
 async def get_memories(
     agent_id: str = Query(..., description="Agent ID"),
-    query: str = Query("*", description="Search query for memory facts"),
+    query: str = Query("", description="Similarity search query; empty lists all memory facts"),
 ) -> dict:
     """Return memory facts for the given agent's user scope."""
     app_name = f"{agent_id}_app"
-    if memory_bank_handler.service is None:
-        return {"memories": [], "error": "Memory bank not available"}
     try:
+        if not query:
+            memories = await memory_bank_handler.list_memories(app_name, config.USER_ID)
+            return {"memories": memories}
         result = await memory_bank_handler.service.search_memory(
             app_name=app_name,
             user_id=config.USER_ID,

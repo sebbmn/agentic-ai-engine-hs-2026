@@ -9,6 +9,7 @@ To add a new agent:
 from google.adk.agents import BaseAgent
 
 from app.agent_repo.greeting_agent import greeting_agent
+from app.agent_repo.memory_agent import memory_agent
 from app.agent_repo.summarizer_agent import MEMBERS as SUMMARIZER_MEMBERS, summarizer_agent
 from app.agent_repo.weather_agent import weather_agent
 from app.agent_repo.pitch_panel_agent import MEMBERS as PITCH_PANEL_MEMBERS, pitch_panel_agent
@@ -39,6 +40,14 @@ AGENT_REGISTRY: dict[str, dict] = {
         "label": "Weather",
         "description": "Answers weather questions via the weather MCP server.",
         "icon": "🌤️",
+    },
+    "memory_agent": {
+        "agent": memory_agent,
+        "label": "Memory",
+        "description": "Personal assistant that remembers you across sessions (Memory Bank).",
+        "icon": "🧠",
+        # Shows the Memory panel with the facts stored for this agent.
+        "has_memory": True,
     },
     "pitch_panel_agent": {
         "agent": pitch_panel_agent,
