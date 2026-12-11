@@ -60,14 +60,13 @@ async def save_document(
     stem = _file_stem(title)
     saved: list[dict] = []
     for fmt in dict.fromkeys(requested):  # de-duplicate, keep order
-        if fmt == "pdf":
-            # PDF layout is CPU work – keep it off the event loop.
-            data = await asyncio.to_thread(markdown_to_pdf, markdown, title)
-        else:
-            data = markdown.encode("utf-8")
-
         filename = f"{stem}.{fmt}"
         try:
+            if fmt == "pdf":
+                # PDF layout is CPU work – keep it off the event loop.
+                data = await asyncio.to_thread(markdown_to_pdf, markdown, title)
+            else:
+                data = markdown.encode("utf-8")
             version = await tool_context.save_artifact(
                 filename=filename,
                 artifact=types.Part.from_bytes(data=data, mime_type=_MIME_TYPES[fmt]),

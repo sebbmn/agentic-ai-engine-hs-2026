@@ -183,5 +183,8 @@ def markdown_to_pdf(markdown: str, title: str = "") -> bytes:
     pdf.set_auto_page_break(auto=True, margin=20)
     pdf.add_page()
     pdf.set_font("Helvetica", size=11)
-    pdf.write_html(_to_pdf_charset(markdown_to_html(markdown)))
+    # fpdf2's default bullet for built-in fonts is the pre-encoded byte "\x95",
+    # which only works with latin-1. With windows-1252 we pass the real bullet
+    # character, which encodes to that same byte.
+    pdf.write_html(_to_pdf_charset(markdown_to_html(markdown)), ul_bullet_char="•")
     return bytes(pdf.output())
