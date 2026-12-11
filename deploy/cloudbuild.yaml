@@ -1,6 +1,7 @@
 # =============================================================================
-# Cloud Build pipeline — builds the app container, pushes it to Artifact
-# Registry (europe-west3), deploys a new revision to Cloud Run, and allows
+# Cloud Build pipeline — builds the app and its two sidecar images, pushes
+# them to Artifact Registry (europe-west3), deploys a new revision to Cloud Run
+# (europe-north1), and allows
 # public (unauthenticated) access to the service.
 # =============================================================================
 #
@@ -28,7 +29,12 @@
 #                      tag images with ${BUILD_ID} instead.
 # ----------------------------------------------------------------------------
 substitutions:
+  # Region of the build and the Artifact Registry repository.
   _REGION: europe-west3
+  # Region of the Cloud Run service: europe-north1 has Tier 1 (cheaper)
+  # Cloud Run pricing, europe-west3 Tier 2. Must match the
+  # cloud.googleapis.com/location label in deploy/service.yaml.
+  _RUN_REGION: europe-north1
   # Artifact Registry Docker repository in ${_REGION}.
   _REPOSITORY: agentic-ai-engineering
   # The image repository name. We do NOT include ${PROJECT_ID} here because
@@ -43,11 +49,16 @@ substitutions:
 # Each step's `name` is the builder image; `args` are passed to its entrypoint.
 # ----------------------------------------------------------------------------
 steps:
-  # ── 1. Build the app image ────────────────────────────────────────────────
-  # Tags it twice: with the immutable BUILD_ID (for traceability/rollback)
-  # and with `latest` (for convenience). BUILD_ID is always available;
-  # SHORT_SHA is only set when triggered from a git source.
-  - name: "gcr.io/cloud-builders/docker"
+  # ── 1. Build the three images (in parallel) ──────────────────────────────
+  # `waitFor: ["-"]` starts a step immediately instead of after the previous
+  # one. Each image is tagged with the immutable BUILD_ID (traceability /
+  # rollback) and `latest` (convenience).
+  #   agentic-ai-engineering  main app (deploy/Dockerfile, context: repo root)
+  #   weather-mcp             weather MCP server sidecar
+  #   summary-critic          A2A summary critic sidecar
+  - id: build-app
+    name: "gcr.io/cloud-builders/docker"
+    waitFor: ["-"]
     args:
       - "build"
       - "-t"
@@ -58,29 +69,63 @@ steps:
       - "deploy/Dockerfile"
       - "."
 
-  # ── 2. Push both tags to Artifact Registry ──────────────────────────────
-  # `--all-tags` pushes every tag of the named repository in one network call.
-  - name: "gcr.io/cloud-builders/docker"
+  - id: build-weather-mcp
+    name: "gcr.io/cloud-builders/docker"
+    waitFor: ["-"]
     args:
-      - "push"
-      - "--all-tags"
-      - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_IMAGE_NAME}"
+      - "build"
+      - "-t"
+      - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/weather-mcp:${BUILD_ID}"
+      - "-t"
+      - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/weather-mcp:latest"
+      - "mcp_servers/weather"
+
+  - id: build-summary-critic
+    name: "gcr.io/cloud-builders/docker"
+    waitFor: ["-"]
+    args:
+      - "build"
+      - "-t"
+      - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/summary-critic:${BUILD_ID}"
+      - "-t"
+      - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/summary-critic:latest"
+      - "a2a_agents/summary_critic"
+
+  # ── 2. Push all tags to Artifact Registry ───────────────────────────────
+  # `--all-tags` pushes every tag of the named image in one call.
+  - id: push-app
+    name: "gcr.io/cloud-builders/docker"
+    waitFor: ["build-app"]
+    args: ["push", "--all-tags", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_IMAGE_NAME}"]
+
+  - id: push-weather-mcp
+    name: "gcr.io/cloud-builders/docker"
+    waitFor: ["build-weather-mcp"]
+    args: ["push", "--all-tags", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/weather-mcp"]
+
+  - id: push-summary-critic
+    name: "gcr.io/cloud-builders/docker"
+    waitFor: ["build-summary-critic"]
+    args: ["push", "--all-tags", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/summary-critic"]
 
   # ── 3. Deploy a new Cloud Run revision ────────────────────────────────────
   # `service.yaml` is templated with `PROJECT_ID` and `:latest` placeholders;
   # we substitute the real values here so the revision is pinned to the exact
-  # image built in step 1 (immutable, reproducible rollouts).
+  # images built in step 1 (all three containers; immutable, reproducible
+  # rollouts).
   #
   # Note the doubled `$$` below: Cloud Build first interpolates its own
   # ${...} substitutions in this string, then bash receives literal `$VAR`
   # references and expands them at runtime. We use `$PROJECT_ID` and
   # `$BUILD_ID` from the env block to avoid double-expansion issues.
-  - name: "gcr.io/cloud-builders/gcloud"
+  - id: deploy
+    name: "gcr.io/cloud-builders/gcloud"
+    waitFor: ["push-app", "push-weather-mcp", "push-summary-critic"]
     entrypoint: "bash"
     env:
       - "PROJECT_ID=${PROJECT_ID}"
       - "BUILD_ID=${BUILD_ID}"
-      - "REGION=${_REGION}"
+      - "REGION=${_RUN_REGION}"
     args:
       - "-c"
       - |
@@ -98,13 +143,15 @@ steps:
   # (and your Gemini quota). The binding is idempotent, so re-running it on
   # every deploy is harmless. Delete this step to keep the service private.
   # Requires roles/run.admin for the Cloud Build service account (see above).
-  - name: "gcr.io/cloud-builders/gcloud"
+  - id: allow-public-access
+    name: "gcr.io/cloud-builders/gcloud"
+    waitFor: ["deploy"]
     args:
       - "run"
       - "services"
       - "add-iam-policy-binding"
       - "agentic-ai-engineering"
-      - "--region=${_REGION}"
+      - "--region=${_RUN_REGION}"
       - "--member=allUsers"
       - "--role=roles/run.invoker"
 
@@ -117,3 +164,10 @@ steps:
 images:
   - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_IMAGE_NAME}:${BUILD_ID}"
   - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_IMAGE_NAME}:latest"
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/weather-mcp:${BUILD_ID}"
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/weather-mcp:latest"
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/summary-critic:${BUILD_ID}"
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/summary-critic:latest"
+
+# Fail (and stop billing) a hung build after 20 minutes.
+timeout: 1200s

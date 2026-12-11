@@ -1,17 +1,20 @@
 # =============================================================================
 # Cloud Run service definition (Knative Serving v1 schema).
 #
-# Deploy with:
-#   gcloud run services replace deploy/service.yaml --region europe-west3
+# Deploy with Cloud Build (recommended, see deploy/README.md):
+#   gcloud builds submit --region=europe-west3 --config deploy/cloudbuild.yaml .
 #
-# Cloud Build does this automatically via deploy/cloudbuild.yaml (it rewrites
-# the PROJECT_ID placeholder and the `:latest` tag to the immutable BUILD_ID).
+# Cloud Build rewrites the PROJECT_ID placeholder and the `:latest` tags to the
+# immutable BUILD_ID before running `gcloud run services replace`.
+#
+# One instance runs three containers that share the network (localhost):
+#   app             FastAPI + ADK agents, the only container that gets traffic (8080)
+#   weather-mcp     weather MCP server (sidecar, localhost:8001/mcp)
+#   summary-critic  A2A summary critic agent (sidecar, localhost:8002)
+# The sidecars have no public URL. Only the app can reach them.
 #
 # Public access (allUsers → roles/run.invoker) is not part of this file: IAM
-# bindings are set separately. Cloud Build grants it on every deploy; after a
-# manual `replace`, grant it once:
-#   gcloud run services add-iam-policy-binding agentic-ai-engineering \
-#     --region=europe-west3 --member=allUsers --role=roles/run.invoker
+# bindings are set separately (Cloud Build step 4, or deploy/README.md 1.6).
 # =============================================================================
 
 apiVersion: serving.knative.dev/v1
@@ -19,7 +22,9 @@ kind: Service
 metadata:
   name: agentic-ai-engineering
   labels:
-    cloud.googleapis.com/location: europe-west3
+    # Cloud Run region (Tier 1 pricing). Must match --region of the deploy.
+    # Gemini, Agent Runtime, RAG and the bucket stay in europe-west3 (env below).
+    cloud.googleapis.com/location: europe-north1
     app: agentic-ai-engineering
     component: api
     managed-by: cloud-build
@@ -39,40 +44,49 @@ spec:
       # The revision name suffix is auto-generated; leave `name:` unset so
       # each deploy creates a new, immutable revision.
       annotations:
-        # Autoscaling bounds.
+        # ── Autoscaling bounds (COST CONTROL) ──────────────────────────────
+        # minScale 0: no instance (and no cost) while nobody uses the app.
+        #   Do NOT raise it: every min instance is billed around the clock.
+        # maxScale 2: hard cap on parallel instances, and with it on the
+        #   Cloud Run bill. See deploy/README.md "Scale the application".
         autoscaling.knative.dev/minScale: "0"
-        autoscaling.knative.dev/maxScale: "3"
+        autoscaling.knative.dev/maxScale: "2"
 
-        # 2nd-gen execution environment — strongly recommended for Python
-        # apps that load heavy native deps (numpy, grpc, etc.).
+        # 2nd-gen execution environment, recommended for Python apps with
+        # heavy native deps (grpc, lxml, ...).
         run.googleapis.com/execution-environment: gen2
 
-        # Grant the container a full CPU during startup to cut cold-start
-        # latency (useful while uvicorn + ADK import modules).
+        # Extra CPU during startup to cut cold-start latency (only billed
+        # while the instance starts).
         run.googleapis.com/startup-cpu-boost: "true"
 
-        # CPU is only allocated while a request is in flight. Set to
-        # "true" if you need background tasks between requests (costs more).
+        # Request-based billing: CPU is only allocated (and billed) while a
+        # request is in flight. Keep "true". "false" bills idle instances.
         run.googleapis.com/cpu-throttling: "true"
 
-        # Pin sessions to the same instance for the duration of a session
-        # cookie. Useful for stateful agent conversations.
+        # Pin a browser to the same instance (cookie-based).
         run.googleapis.com/sessionAffinity: "true"
 
+        # Start the sidecars first: the app container only starts once both
+        # sidecars pass their startup probes.
+        run.googleapis.com/container-dependencies: '{"app":["weather-mcp","summary-critic"]}'
+
     spec:
-      # Max concurrent requests per container instance. Adjust based on how
-      # CPU-bound vs IO-bound the agent is.
+      # Max concurrent requests per instance. Every open chat tab holds one
+      # WebSocket, which counts as one request for its whole lifetime.
       containerConcurrency: 80
 
-      # Per-request timeout (seconds). LLM calls can be slow; allow 5 min.
+      # Per-request timeout (seconds). It also caps how long one WebSocket
+      # stays open; the UI reconnects automatically. Keep it short: an open
+      # WebSocket keeps the instance billed (request-based billing).
       timeoutSeconds: 300
 
       # The runtime service account. Defaults to the Compute Engine SA if
-      # omitted — uncomment and replace once you create a dedicated one.
+      # omitted. Uncomment and replace once you create a dedicated one.
       # serviceAccountName: agentic-ai-runtime@PROJECT_ID.iam.gserviceaccount.com
 
       containers:
-        # ── Main application container ────────────────────────────────────
+        # ── Main application container (ingress) ──────────────────────────
         - name: app
           image: europe-west3-docker.pkg.dev/PROJECT_ID/agentic-ai-engineering/agentic-ai-engineering:latest
 
@@ -87,7 +101,7 @@ spec:
 
           # ── Environment ─────────────────────────────────────────────────
           env:
-            # GCP context — used by ADK, telemetry, RAG, etc.
+            # GCP context: used by ADK, telemetry, RAG, etc.
             - name: GOOGLE_CLOUD_PROJECT
               value: PROJECT_ID
             - name: GOOGLE_CLOUD_LOCATION
@@ -111,18 +125,24 @@ spec:
             - name: DEFAULT_LLM_MODEL
               value: gemini-3.5-flash
 
+            # Sidecars in this instance (same as the local defaults).
+            - name: WEATHER_MCP_URL
+              value: http://localhost:8001/mcp
+            - name: SUMMARY_CRITIC_URL
+              value: http://localhost:8002
+
             # Session backend: VERTEX on Cloud Run (auto-detected via
             # K_SERVICE), but pinned explicitly here for clarity.
             - name: SESSION_BACKEND
               value: VERTEX
 
-            # RAG corpus — empty means the app reuses the corpus with its
+            # RAG corpus: empty means the app reuses the corpus with its
             # display name, or creates one on first use if none exists.
             # Pin to projects/{id}/locations/{loc}/ragCorpora/{id} once stable.
             - name: RAG_CORPUS
               value: ""
 
-            # Agent Runtime — empty means the app reuses the runtime named
+            # Agent Runtime: empty means the app reuses the runtime named
             # agentic-ai-engineering-memory, or creates it if none exists.
             - name: AGENT_ENGINE_ID
               value: ""
@@ -130,9 +150,6 @@ spec:
             # ── OpenTelemetry → Cloud Trace (OTLP, telemetry.googleapis.com) ─
             # Needs the Telemetry API enabled and roles/cloudtrace.agent (or
             # roles/telemetry.tracesWriter) on the runtime service account.
-            # Telemetry auto-enables on Cloud Run (K_SERVICE present), but
-            # being explicit makes the behaviour visible in `gcloud run
-            # services describe`.
             - name: OTEL_ENABLED
               value: "true"
             - name: OTEL_TRACES_SAMPLER_RATIO
@@ -150,10 +167,8 @@ spec:
             #       key: latest          # version
 
           # ── Probes ───────────────────────────────────────────────────────
-          # Cloud Run uses startup probes during cold-start and liveness
-          # probes thereafter. Both hit the FastAPI GET /health endpoint.
-          # (Avoid /healthz: Cloud Run reserves paths ending in "z" for
-          # external traffic, so it would 404 when called from outside.)
+          # Both hit the FastAPI GET /health endpoint. (Avoid /healthz: Cloud
+          # Run reserves paths ending in "z" for external traffic.)
           startupProbe:
             httpGet:
               path: /health
@@ -168,3 +183,38 @@ spec:
             timeoutSeconds: 5
             periodSeconds: 30
             failureThreshold: 3
+
+        # ── Sidecar: weather MCP server ──────────────────────────────────
+        # Port set on the command line, so the sidecar never takes the app's
+        # port 8080 (PORT is a reserved variable on Cloud Run).
+        - name: weather-mcp
+          image: europe-west3-docker.pkg.dev/PROJECT_ID/agentic-ai-engineering/weather-mcp:latest
+          command: ["sh", "-c", "PORT=8001 exec python server.py"]
+          resources:
+            limits:
+              memory: 256Mi
+              cpu: 500m
+          startupProbe:
+            tcpSocket:
+              port: 8001
+            periodSeconds: 2
+            failureThreshold: 30
+
+        # ── Sidecar: A2A summary critic agent ────────────────────────────
+        # Calls Gemini with the same runtime service account as the app.
+        # Its agent card advertises http://localhost:8002 (Dockerfile defaults).
+        - name: summary-critic
+          image: europe-west3-docker.pkg.dev/PROJECT_ID/agentic-ai-engineering/summary-critic:latest
+          command: ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8002"]
+          env:
+            - name: GOOGLE_CLOUD_PROJECT
+              value: PROJECT_ID
+          resources:
+            limits:
+              memory: 512Mi
+              cpu: 500m
+          startupProbe:
+            tcpSocket:
+              port: 8002
+            periodSeconds: 2
+            failureThreshold: 30
