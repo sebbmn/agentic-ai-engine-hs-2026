@@ -54,14 +54,17 @@ AGENT_REGISTRY: dict[str, dict] = {
         "label": "Pitch Panel",
         "description": "Pitch your startup idea to a panel of AI investors.",
         "icon": "🦈",
+        # Upload button (pitch deck) + Artifacts panel (generated PDF/Markdown report).
+        "has_artifacts": True,
         # Display names/icons of the team members (one chat bubble each).
         "members": PITCH_PANEL_MEMBERS,
         # Shown by the UI instead of asking the agent to introduce itself
         # (a team would treat "Hello" as a pitch and run the whole workflow).
         "intro": (
-            "🦈 Welcome to the **Pitch Panel**! Pitch your startup idea in a few sentences. "
-            "Our market analyst checks it against reality, Victoria, Sam and Felix judge it "
-            "and debate it out, and the host announces the verdict."
+            "🦈 Welcome to the **Pitch Panel**! Pitch your startup idea in a few sentences "
+            "or upload your pitch deck. Our market analyst checks it against reality, Victoria, "
+            "Sam and Felix judge it and debate it out, the host announces the verdict, and the "
+            "clerk saves the report as **PDF and Markdown** in the Artifacts panel."
         ),
     },
 }

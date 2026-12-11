@@ -1,8 +1,21 @@
-"""Artifact service handler – wraps ADK GcsArtifactService for the application."""
+"""Artifact service handler – wraps ADK GcsArtifactService for the application.
+
+Artifacts are files (uploads, generated Markdown/PDF documents) stored per
+app, user and session, with a new version on every save:
+
+    gs://<GOOGLE_CLOUD_STORAGE_BUCKET>/<app_name>/<user_id>/<session_id>/<filename>/<version>
+    gs://<GOOGLE_CLOUD_STORAGE_BUCKET>/<app_name>/<user_id>/user/<filename>/<version>
+                                       (filenames prefixed "user:" – shared by all sessions)
+
+Backends:
+    GcsArtifactService       default; persistent, shared by all Cloud Run instances.
+    InMemoryArtifactService  fallback if the GCS client cannot be created (e.g. no
+                             credentials locally); files are lost on restart.
+"""
 
 import structlog
 
-from google.adk.artifacts import GcsArtifactService
+from google.adk.artifacts import BaseArtifactService, GcsArtifactService, InMemoryArtifactService
 
 from app import config
 
@@ -17,16 +30,29 @@ class ArtifactServiceHandler:
     """
 
     def __init__(self) -> None:
-        self._service = GcsArtifactService(
-            bucket_name=config.GOOGLE_CLOUD_STORAGE_BUCKET,
-        )
-        logger.info(
-            "Artifact service initialized",
-            bucket=config.GOOGLE_CLOUD_STORAGE_BUCKET,
-        )
+        self._service: BaseArtifactService
+        try:
+            # The service account only needs object permissions on the bucket
+            # (roles/storage.objectUser), so the bucket is not probed here.
+            self._service = GcsArtifactService(
+                bucket_name=config.GOOGLE_CLOUD_STORAGE_BUCKET,
+                project=config.GOOGLE_CLOUD_PROJECT,
+            )
+            logger.info(
+                "Artifact service initialized",
+                backend="gcs",
+                bucket=config.GOOGLE_CLOUD_STORAGE_BUCKET,
+            )
+        except Exception:
+            self._service = InMemoryArtifactService()
+            logger.warning(
+                "GCS artifact service unavailable – falling back to InMemoryArtifactService "
+                "(artifacts are lost on restart)",
+                exc_info=True,
+            )
 
     @property
-    def service(self) -> GcsArtifactService:
+    def service(self) -> BaseArtifactService:
         """The underlying ADK artifact service (required by ``Runner``)."""
         return self._service
 

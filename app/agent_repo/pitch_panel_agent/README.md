@@ -1,7 +1,8 @@
 # 🦈 Pitch Panel – Agent Team
 
 Pitch a startup idea → a market analyst checks it against reality → three investors judge it
-in parallel → they debate until their positions are settled → the show host announces the verdict.
+in parallel → they debate until their positions are settled → the show host announces the verdict
+→ the report clerk saves the full report as PDF and Markdown files (artifacts).
 
 ## Team structure
 
@@ -12,7 +13,7 @@ flowchart TB
     subgraph team["pitch_panel_agent · SequentialAgent"]
         direction TB
 
-        analyst["🔎 market_analyst<br/>LlmAgent + google_search"]
+        analyst["🔎 market_analyst<br/>LlmAgent + google_search + load_artifacts"]
 
         subgraph panel["investor_panel · ParallelAgent"]
             direction LR
@@ -27,25 +28,30 @@ flowchart TB
         end
 
         host["🎤 show_host<br/>verdict table + score"]
+        clerk["🗂️ report_clerk<br/>LlmAgent + save_document"]
 
         analyst -- "state: market_research" --> panel
         panel -- "state: verdict_vc · verdict_skeptic · verdict_fan" --> debate
         mod -. "someone changed their mind → next round" .-> vc2
         debate -- "final verdicts" --> host
+        host -- "state: show_wrap_up" --> clerk
     end
 
     web[("🌐 Google Search")]
+    gcs[("🪣 GCS artifacts<br/>pitch deck · report .md/.pdf")]
 
     user --> analyst
     analyst <-.-> web
+    gcs -. "load_artifacts" .-> analyst
     host --> result(["📋 Verdict<br/>table · score /10 · advice"])
+    clerk -- "save_document" --> gcs
 
     classDef workflow fill:#eef2ff,stroke:#6366f1,stroke-width:2px
     classDef llm fill:#ffffff,stroke:#64748b
     classDef io fill:#ecfdf5,stroke:#10b981
     class team,panel,debate workflow
-    class analyst,vc,skeptic,fan,vc2,skeptic2,fan2,mod,host llm
-    class user,result,web io
+    class analyst,vc,skeptic,fan,vc2,skeptic2,fan2,mod,host,clerk llm
+    class user,result,web,gcs io
 ```
 
 | Building block | ADK class | Role |
@@ -55,7 +61,9 @@ flowchart TB
 | `debate` | `LoopAgent` | Investors react to each other, round after round (max 2) |
 | `moderator` + `exit_loop` | `LlmAgent` + built-in tool | Ends the loop early once nobody changes their mind |
 | analyst, investors, host | `LlmAgent` | The actual "thinking" agents, one Gemini call each |
-| `google_search` | Built-in Gemini tool | Grounds the analyst in real web results |
+| `google_search` | Built-in Gemini tool | Grounds the analyst in real web results (wrapped via `bypass_multi_tools_limit`, since it is combined with another tool) |
+| `load_artifacts` | Built-in ADK tool | Loads an uploaded pitch deck (stored as artifact by `SaveFilesAsArtifactsPlugin`) |
+| `save_document` | Custom function tool | Saves Markdown as `.md` and/or `.pdf` artifacts ([`document_tools.py`](../../context/artifacts/document_tools.py)) |
 
 ## How the agents share information
 
@@ -72,8 +80,12 @@ sequenceDiagram
     participant I as Investors (×3)
     participant M as moderator
     participant H as show_host
+    participant C as report_clerk
+    participant G as GCS artifacts
 
+    U->>G: Pitch deck (optional upload)
     U->>A: Pitch
+    G->>A: load_artifacts
     A->>A: google_search
     A->>S: market_research
     par investor_panel (parallel)
@@ -92,7 +104,24 @@ sequenceDiagram
     end
     S->>H: research + final verdicts
     H->>U: Verdict table, score, advice
+    H->>S: show_wrap_up
+    S->>C: research + verdicts + wrap-up
+    C->>G: save_document → pitch-report-….md / .pdf
+    C->>U: "Report saved"
 ```
+
+## Artifacts
+
+Artifacts are files managed by the Runner's **artifact service** – `GcsArtifactService`, bucket
+`GOOGLE_CLOUD_STORAGE_BUCKET` (in-memory fallback if GCS is unavailable). They are stored per app,
+user and session; saving the same filename again creates a new version.
+
+- **Load** – uploads from the chat are saved as artifacts by `SaveFilesAsArtifactsPlugin` and replaced
+  in the message by `[Uploaded Artifact: "<name>"]`. The analyst reads them with `load_artifacts` and
+  passes the key facts on via `market_research`.
+- **Save** – the clerk calls `save_document(title, markdown, formats=["md", "pdf"])`. The PDF is
+  rendered with fpdf2's built-in Helvetica font (no font files needed; Western European characters
+  only – emojis are dropped). Download the files from the **Artifacts** panel.
 
 ## Code
 
