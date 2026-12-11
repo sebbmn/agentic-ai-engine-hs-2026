@@ -1,5 +1,7 @@
-# ADK with A2A server support (to_a2a) and the ASGI server to run it.
+# ADK with A2A server support (to_a2a), OTel exporters, and the ASGI server.
 # a2a-sdk is pinned to the same range as the main app (tested together).
-google-adk[a2a]>=2.14.1
+google-adk[a2a,otel]>=2.14.1
 a2a-sdk[http-server]>=0.3.4,<0.4.0
 uvicorn>=0.34.0
+# Server-side trace context (traceparent) for Cloud Trace, see server.py.
+opentelemetry-instrumentation-asgi

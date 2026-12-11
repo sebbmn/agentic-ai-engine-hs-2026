@@ -154,6 +154,10 @@ spec:
               value: "true"
             - name: OTEL_TRACES_SAMPLER_RATIO
               value: "1.0"
+            # ADK agent/tool/token metrics → Cloud Monitoring (custom metrics,
+            # small volume; needs roles/monitoring.metricWriter). "false" to stop.
+            - name: OTEL_METRICS_ENABLED
+              value: "true"
 
             # ── Secrets ──────────────────────────────────────────────────
             # Inject a secret as an env var (the secret must already exist
@@ -209,6 +213,9 @@ spec:
           env:
             - name: GOOGLE_CLOUD_PROJECT
               value: PROJECT_ID
+            # Critic spans → Cloud Trace, inside the caller's trace.
+            - name: OTEL_ENABLED
+              value: "true"
           resources:
             limits:
               memory: 512Mi

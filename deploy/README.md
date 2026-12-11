@@ -118,6 +118,16 @@ gcloud projects add-iam-policy-binding $PROJECT_ID \
   --role="roles/cloudtrace.agent"
 ```
 
+ADK's metrics (agent/tool duration, token usage) are exported to **Cloud Monitoring** when `OTEL_METRICS_ENABLED=true` (set in `deploy/service.yaml`). That needs one more role:
+
+```bash
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+  --member="serviceAccount:${PROJECT_NUMBER}-compute@developer.gserviceaccount.com" \
+  --role="roles/monitoring.metricWriter"
+```
+
+See [docs/observability.md](../docs/observability.md) for where to find logs, metrics, traces and audit logs.
+
 View traces in **Cloud Console → Trace → Trace explorer**.
 
 To enable telemetry locally, set `OTEL_ENABLED=true` (requires `gcloud auth application-default login`). To keep only 10 % of traces, set `OTEL_TRACES_SAMPLER_RATIO=0.1`.
@@ -252,6 +262,7 @@ Then open **http://localhost:8080** in your browser. The proxy adds your IAM tok
 | `AGENT_ENGINE_ID` | *(empty)* | Agent Runtime resource ID; empty means the app reuses the runtime named `agentic-ai-engineering-memory`, or creates it if none exists |
 | `OTEL_ENABLED` | `true` | Export traces to Cloud Trace |
 | `OTEL_TRACES_SAMPLER_RATIO` | `1.0` | Share of requests that are traced |
+| `OTEL_METRICS_ENABLED` | `true` | Export ADK metrics to Cloud Monitoring |
 
 **Not set in `deploy/service.yaml`**, so the app's defaults from `app/config.py` apply. To change one, add it to the `env:` list in `deploy/service.yaml`:
 

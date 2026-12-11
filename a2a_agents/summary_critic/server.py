@@ -51,9 +51,55 @@ critic_agent = LlmAgent(
 
 # The agent card advertises where clients can reach this agent. Inside Docker
 # or on a server this must be the *public* address, not the bind address.
-app = to_a2a(
+a2a_app = to_a2a(
     critic_agent,
     host=os.getenv("A2A_PUBLIC_HOST", "localhost"),
     port=int(os.getenv("A2A_PUBLIC_PORT", "8002")),
     protocol=os.getenv("A2A_PUBLIC_PROTOCOL", "http"),
 )
+
+
+def _with_tracing(asgi_app):
+    """Export this agent's spans to Cloud Trace when OTEL_ENABLED=true.
+
+    The ASGI middleware reads the W3C `traceparent` header that the main app
+    sends with each A2A call, so the critic's spans (invoke_agent,
+    generate_content, ...) appear inside the caller's trace. The sampling
+    decision is inherited from the caller (ParentBased sampler, the default).
+    """
+    if os.getenv("OTEL_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        return asgi_app
+    try:
+        import atexit
+
+        import google.auth
+        from google.adk.telemetry.google_cloud import get_gcp_exporters
+        from opentelemetry import trace
+        from opentelemetry.instrumentation.asgi import OpenTelemetryMiddleware
+        from opentelemetry.sdk.resources import SERVICE_NAME, Resource
+        from opentelemetry.sdk.trace import TracerProvider
+
+        credentials, default_project = google.auth.default(
+            scopes=["https://www.googleapis.com/auth/cloud-platform"]
+        )
+        project = os.getenv("GOOGLE_CLOUD_PROJECT", default_project)
+        hooks = get_gcp_exporters(enable_cloud_tracing=True, google_auth=(credentials, project))
+        if not hooks.span_processors:
+            return asgi_app
+        provider = TracerProvider(
+            resource=Resource.create(
+                {SERVICE_NAME: os.getenv("OTEL_SERVICE_NAME", "summary-critic"),
+                 "gcp.project_id": project}
+            )
+        )
+        for processor in hooks.span_processors:
+            provider.add_span_processor(processor)
+        trace.set_tracer_provider(provider)
+        atexit.register(provider.shutdown)  # flush buffered spans on exit
+        return OpenTelemetryMiddleware(asgi_app)
+    except Exception as exc:  # telemetry must never stop the agent
+        print(f"telemetry disabled: {exc}", flush=True)
+        return asgi_app
+
+
+app = _with_tracing(a2a_app)

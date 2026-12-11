@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.v1.agent_router import agent_router
 from app.api.v1.ws_router import ws_router
-from app.telemetry import configure_telemetry
+from app.telemetry import configure_telemetry, shutdown_telemetry
 
 logger = structlog.get_logger(__name__)
 
@@ -21,6 +21,8 @@ async def lifespan(app: FastAPI):
     logger.info("FastAPI application starting")
     yield
     logger.info("FastAPI application shutting down")
+    # Flush buffered spans/metrics before Cloud Run stops the instance.
+    shutdown_telemetry()
 
 
 def create_app() -> FastAPI:
