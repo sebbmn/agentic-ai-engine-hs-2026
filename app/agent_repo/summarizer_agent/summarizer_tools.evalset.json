@@ -1,0 +1,118 @@
+{
+  "eval_set_id": "summarizer_tools",
+  "name": "Summarizer Agent State & Summary Evaluation",
+  "description": "Evaluates preference persistence, usage stats tool trajectory, and summary quality.",
+  "eval_cases": [
+    {
+      "eval_id": "save_preferences_trajectory",
+      "conversation": [
+        {
+          "invocation_id": "inv-sum-pref-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "From now on, please always write my summaries in English with at most 3 bullets for an executive audience."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Got it! I've saved your summary preferences: English, at most 3 bullets, written for an executive audience."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "save_summary_preferences",
+                "args": {
+                  "preferences": "In English, at most 3 bullets, for an executive audience."
+                }
+              }
+            ],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "summarizer_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "check_summary_stats",
+      "conversation": [
+        {
+          "invocation_id": "inv-sum-stats-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "What are my saved summary preferences and usage statistics?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "You currently have no saved summary preferences, and 0 turns have been handled in this session."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "get_summary_stats",
+                "args": {}
+              }
+            ],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "summarizer_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "summarize_plain_text",
+      "conversation": [
+        {
+          "invocation_id": "inv-sum-text-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Please summarize: Google Cloud Run is a managed serverless platform built on Knative that runs stateless containers. It scales automatically from zero to N instances based on incoming HTTP traffic, bills only for CPU and memory used during requests by default, and exposes every service over HTTPS with IAM access control."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "TL;DR: Google Cloud Run is a Knative-based serverless platform for stateless containers with automatic scaling, pay-per-request billing, and built-in HTTPS/IAM security.\n\n- Built on Knative to run stateless containerized services.\n- Automatically scales from 0 to N instances based on HTTP traffic.\n- Request-based billing charges only for CPU and memory during active requests.\n- Provides HTTPS and IAM-based access control by default."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "summarizer_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    }
+  ]
+}

@@ -12,12 +12,13 @@ Complete the local setup in the [main README](../README.md) first:
 
 ## 1. Cloud Run Deployment
 
-The application deploys to Cloud Run as **one service with three containers** (one ingress container + two sidecars). The containers of an instance share `localhost`, so the app reaches the sidecars at the same URLs as locally, and the sidecars get no public URL:
+The application deploys to Cloud Run as **one service with four containers** (one ingress container + three sidecars). The containers of an instance share `localhost`, so the app reaches the sidecars at the same URLs as locally, and the sidecars get no public URL:
 
 | Container | Image | Description | Port |
 |---|---|---|---|
 | `app` (ingress) | `agentic-ai-engineering` | FastAPI + ADK agents (uvicorn), the only container that receives traffic | 8080 |
-| `weather-mcp` (sidecar) | `weather-mcp` | Weather MCP server, used by the Weather agent | 8001 |
+| `weather-mcp` (sidecar) | `weather-mcp` | Weather MCP server (Open-Meteo API), used by the Weather agent | 8001 |
+| `wikipedia-mcp` (sidecar) | `wikipedia-mcp` | Wikipedia MCP server, used by the Summarizer agent | 8003 |
 | `summary-critic` (sidecar) | `summary-critic` | A2A summary critic, used by the Summarizer | 8002 |
 
 ### 1.1 Architecture
@@ -54,6 +55,7 @@ Services the app uses on Cloud Run:
 |---|---|
 | `deploy/Dockerfile` | Main app container image |
 | `mcp_servers/weather/Dockerfile` | Weather MCP sidecar image |
+| `mcp_servers/wikipedia/Dockerfile` | Wikipedia MCP sidecar image |
 | `a2a_agents/summary_critic/Dockerfile` | Summary critic sidecar image |
 | `deploy/service.yaml` | Cloud Run service definition (Knative) |
 | `deploy/cloudbuild.yaml` | Cloud Build pipeline: builds and pushes the three images, then deploys them |
@@ -249,13 +251,14 @@ Then open **http://localhost:8080** in your browser. The proxy adds your IAM tok
 |---|---|---|
 | `GOOGLE_CLOUD_PROJECT` | `PROJECT_ID` | GCP project ID; the placeholder is replaced at deploy time |
 | `GOOGLE_CLOUD_LOCATION` | `europe-west3` | Region for Gemini, RAG Engine, Sessions and Memory Bank |
-| `GOOGLE_CLOUD_STORAGE_BUCKET` | `agentic-ai-eng-bucket-ew3` | GCS bucket for artifacts; change it to your bucket |
+| `GOOGLE_CLOUD_STORAGE_BUCKET` | `agentic-ai-eng-agentic-ai-engineering-515919` | GCS bucket for artifacts; change it to your bucket |
 | `GOOGLE_GENAI_USE_ENTERPRISE` | `TRUE` | Call Gemini through Agent Platform (not the AI Studio API) |
 | `MEMORY_BANK_LOCATION` | `europe-west3` | Region for Agent Runtime (sessions + memory) |
 | `LOG_LEVEL` | `INFO` | Minimum log level |
 | `DEFAULT_AGENT_ID` | `greeting_agent` | Agent used when a new connection starts |
 | `DEFAULT_LLM_MODEL` | `gemini-3.5-flash` | Gemini model for agent LLM calls |
 | `WEATHER_MCP_URL` | `http://localhost:8001/mcp` | Weather MCP sidecar |
+| `WIKIPEDIA_MCP_URL` | `http://localhost:8003/mcp` | Wikipedia MCP sidecar |
 | `SUMMARY_CRITIC_URL` | `http://localhost:8002` | Summary critic sidecar (A2A) |
 | `SESSION_BACKEND` | `VERTEX` | Persistent sessions in Agent Runtime |
 | `RAG_CORPUS` | *(empty)* | RAG corpus resource name; empty means the app reuses the corpus with its display name, or creates one on first use |
@@ -281,7 +284,7 @@ Cloud Run scales the number of instances automatically. These settings in `deplo
 | `autoscaling.knative.dev/minScale` | `0` | Scale to zero when idle: no instance, no cost |
 | `autoscaling.knative.dev/maxScale` | `2` | Never more than 2 instances: hard cap on the Cloud Run bill |
 | `containerConcurrency` | `80` | Requests (open chat tabs) per instance before Cloud Run starts another one |
-| `resources.limits` | 1 + 0.5 + 0.5 vCPU, 1.25 GiB in total | Size of one instance (all three containers) |
+| `resources.limits` | 1 + 0.25 + 0.25 + 0.5 vCPU, 1.5 GiB in total | Size of one instance (all four containers) |
 | `run.googleapis.com/cpu-throttling` | `true` | Request-based billing: CPU only billed while requests are open |
 
 **Change the scaling permanently:** edit `deploy/service.yaml` and redeploy. Each Cloud Build deploy runs `services replace`, which resets everything to the file.

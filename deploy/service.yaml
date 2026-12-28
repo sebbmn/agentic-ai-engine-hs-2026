@@ -7,9 +7,10 @@
 # Cloud Build rewrites the PROJECT_ID placeholder and the `:latest` tags to the
 # immutable BUILD_ID before running `gcloud run services replace`.
 #
-# One instance runs three containers that share the network (localhost):
+# One instance runs four containers that share the network (localhost):
 #   app             FastAPI + ADK agents, the only container that gets traffic (8080)
 #   weather-mcp     weather MCP server (sidecar, localhost:8001/mcp)
+#   wikipedia-mcp   Wikipedia MCP server (sidecar, localhost:8003/mcp)
 #   summary-critic  A2A summary critic agent (sidecar, localhost:8002)
 # The sidecars have no public URL. Only the app can reach them.
 #
@@ -67,9 +68,9 @@ spec:
         # Pin a browser to the same instance (cookie-based).
         run.googleapis.com/sessionAffinity: "true"
 
-        # Start the sidecars first: the app container only starts once both
+        # Start the sidecars first: the app container only starts once all
         # sidecars pass their startup probes.
-        run.googleapis.com/container-dependencies: '{"app":["weather-mcp","summary-critic"]}'
+        run.googleapis.com/container-dependencies: '{"app":["weather-mcp","wikipedia-mcp","summary-critic"]}'
 
     spec:
       # Max concurrent requests per instance. Every open chat tab holds one
@@ -128,6 +129,8 @@ spec:
             # Sidecars in this instance (same as the local defaults).
             - name: WEATHER_MCP_URL
               value: http://localhost:8001/mcp
+            - name: WIKIPEDIA_MCP_URL
+              value: http://localhost:8003/mcp
             - name: SUMMARY_CRITIC_URL
               value: http://localhost:8002
 
@@ -197,10 +200,25 @@ spec:
           resources:
             limits:
               memory: 256Mi
-              cpu: 500m
+              cpu: 250m
           startupProbe:
             tcpSocket:
               port: 8001
+            periodSeconds: 2
+            failureThreshold: 30
+
+        # ── Sidecar: Wikipedia MCP server ────────────────────────────────
+        # Used by the summarizer agent for encyclopedic background context.
+        - name: wikipedia-mcp
+          image: europe-west3-docker.pkg.dev/PROJECT_ID/agentic-ai-engineering/wikipedia-mcp:latest
+          command: ["sh", "-c", "PORT=8003 exec python server.py"]
+          resources:
+            limits:
+              memory: 256Mi
+              cpu: 250m
+          startupProbe:
+            tcpSocket:
+              port: 8003
             periodSeconds: 2
             failureThreshold: 30
 

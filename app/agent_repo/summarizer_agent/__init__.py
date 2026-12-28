@@ -1,3 +1,3 @@
-from .agent import MEMBERS, summarizer_agent
+from .agent import MEMBERS, root_agent, summarizer, summarizer_agent
 
-__all__ = ["MEMBERS", "summarizer_agent"]
+__all__ = ["MEMBERS", "root_agent", "summarizer", "summarizer_agent"]

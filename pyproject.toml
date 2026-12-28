@@ -74,8 +74,10 @@ warn_unused_configs = true
 disallow_untyped_defs = false
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
 testpaths = ["tests"]
 python_files = "test_*.py"
+asyncio_default_fixture_loop_scope = "function"
 addopts = "-v --cov=app --cov-report=html"
 
 [tool.setuptools.packages.find]

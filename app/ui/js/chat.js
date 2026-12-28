@@ -87,11 +87,9 @@ function highlightAgent(agentId) {
   for (const li of agentListEl.children) {
     li.classList.toggle("active", li.dataset.agentId === agentId);
   }
-  // Show file upload only for the summarizer agent
-  uploadBtn.style.display = (agentId === "summarizer_agent") ? "" : "none";
-
-  // Show / hide Artifacts tab based on agent capabilities
+  // Show / hide Artifacts tab and file upload button based on agent capabilities
   var agentMeta = agents.find(function (a) { return a.id === agentId; });
+  uploadBtn.style.display = (agentMeta && agentMeta.has_artifacts) ? "" : "none";
   if (agentMeta && agentMeta.has_artifacts) {
     artifactsTabBtn.style.display = "";
   } else {

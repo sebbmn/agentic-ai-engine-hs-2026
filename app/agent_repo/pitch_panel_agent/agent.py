@@ -29,6 +29,7 @@ from google.adk.tools.google_search_tool import GoogleSearchTool
 
 from app import config
 from app.context.artifacts.document_tools import save_document
+from app.context.okf import OkfToolset
 from app.agent_repo.pitch_panel_agent.prompt import (
     DEBATE_TASK,
     FIRST_VERDICT_TASK,
@@ -41,8 +42,12 @@ from app.agent_repo.pitch_panel_agent.prompt import (
 
 DEBATE_MAX_ROUNDS = 2
 
+# Open Knowledge Format (OKF) knowledge base: structured Markdown + YAML
+# frontmatter + semantic links for startup benchmarks, regulation, and moats.
+okf_toolset = OkfToolset()
 
-def _investor(investor: dict, *, suffix: str, task: str) -> LlmAgent:
+
+def _investor(investor: dict, *, suffix: str, task: str, tools: list | None = None) -> LlmAgent:
     """Create one investor agent.
 
     An ADK agent can only have one parent, so the panel and the debate round
@@ -53,27 +58,32 @@ def _investor(investor: dict, *, suffix: str, task: str) -> LlmAgent:
         model=config.DEFAULT_LLM_MODEL,
         description=f"{investor['label']}, investor on the pitch panel.",
         instruction=investor["persona"] + task,
+        tools=tools or [],
         output_key=investor["state_key"],
     )
 
 
-# Step 1: research. Reads an uploaded pitch deck (load_artifacts) and searches
-# the web. Built-in google_search can't be combined with other tools, so ADK
-# wraps it in a search-only sub-agent (bypass_multi_tools_limit).
+# Step 1: research. Reads an uploaded pitch deck (load_artifacts), searches
+# the web, and consults the OKF startup-evaluation knowledge base.
+# Built-in google_search can't be combined with other tools, so ADK wraps it
+# in a search-only sub-agent (bypass_multi_tools_limit).
 market_analyst = LlmAgent(
     name="market_analyst",
     model=config.DEFAULT_LLM_MODEL,
-    description="Researches competitors and market facts for a startup pitch.",
+    description="Researches competitors, market facts, and OKF investment benchmarks for a startup pitch.",
     instruction=MARKET_ANALYST_INSTRUCTION,
-    tools=[GoogleSearchTool(bypass_multi_tools_limit=True), load_artifacts],
+    tools=[GoogleSearchTool(bypass_multi_tools_limit=True), load_artifacts, okf_toolset],
     output_key="market_research",
 )
 
-# Step 2: three investors give their first verdict at the same time.
+# Step 2: three investors give their first verdict at the same time (with OKF access).
 investor_panel = ParallelAgent(
     name="investor_panel",
     description="Three investors evaluate the pitch in parallel.",
-    sub_agents=[_investor(i, suffix="", task=FIRST_VERDICT_TASK) for i in INVESTORS.values()],
+    sub_agents=[
+        _investor(i, suffix="", task=FIRST_VERDICT_TASK, tools=[okf_toolset])
+        for i in INVESTORS.values()
+    ],
 )
 
 # Step 3: debate. Investors react to each other in turn; the moderator ends the
@@ -119,6 +129,9 @@ pitch_panel_agent = SequentialAgent(
     description="Startup pitch show: research, investor verdicts, debate, wrap-up, PDF report.",
     sub_agents=[market_analyst, investor_panel, debate, show_host, report_clerk],
 )
+
+# Exposed for `adk web app/agent_repo` and `adk eval`.
+root_agent = pitch_panel_agent
 
 
 # Display names and icons for the chat UI (one bubble per team member).

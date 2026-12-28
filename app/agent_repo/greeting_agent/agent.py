@@ -12,3 +12,6 @@ greeting_agent = LlmAgent(
     description="Agent that greets users and answers basic questions about itself.",
     instruction=GREETING_AGENT_INSTRUCTION,
 )
+
+# Exposed for `adk web app/agent_repo` and `adk eval`.
+root_agent = greeting_agent

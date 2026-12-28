@@ -1,5 +1,5 @@
 # =============================================================================
-# Cloud Build pipeline — builds the app and its two sidecar images, pushes
+# Cloud Build pipeline — builds the app and its three sidecar images, pushes
 # them to Artifact Registry (europe-west3), deploys a new revision to Cloud Run
 # (europe-north1), and allows
 # public (unauthenticated) access to the service.
@@ -49,12 +49,13 @@ substitutions:
 # Each step's `name` is the builder image; `args` are passed to its entrypoint.
 # ----------------------------------------------------------------------------
 steps:
-  # ── 1. Build the three images (in parallel) ──────────────────────────────
+  # ── 1. Build the four images (in parallel) ───────────────────────────────
   # `waitFor: ["-"]` starts a step immediately instead of after the previous
   # one. Each image is tagged with the immutable BUILD_ID (traceability /
   # rollback) and `latest` (convenience).
   #   agentic-ai-engineering  main app (deploy/Dockerfile, context: repo root)
   #   weather-mcp             weather MCP server sidecar
+  #   wikipedia-mcp           Wikipedia MCP server sidecar
   #   summary-critic          A2A summary critic sidecar
   - id: build-app
     name: "gcr.io/cloud-builders/docker"
@@ -80,6 +81,17 @@ steps:
       - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/weather-mcp:latest"
       - "mcp_servers/weather"
 
+  - id: build-wikipedia-mcp
+    name: "gcr.io/cloud-builders/docker"
+    waitFor: ["-"]
+    args:
+      - "build"
+      - "-t"
+      - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/wikipedia-mcp:${BUILD_ID}"
+      - "-t"
+      - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/wikipedia-mcp:latest"
+      - "mcp_servers/wikipedia"
+
   - id: build-summary-critic
     name: "gcr.io/cloud-builders/docker"
     waitFor: ["-"]
@@ -103,6 +115,11 @@ steps:
     waitFor: ["build-weather-mcp"]
     args: ["push", "--all-tags", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/weather-mcp"]
 
+  - id: push-wikipedia-mcp
+    name: "gcr.io/cloud-builders/docker"
+    waitFor: ["build-wikipedia-mcp"]
+    args: ["push", "--all-tags", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/wikipedia-mcp"]
+
   - id: push-summary-critic
     name: "gcr.io/cloud-builders/docker"
     waitFor: ["build-summary-critic"]
@@ -120,7 +137,7 @@ steps:
   # `$BUILD_ID` from the env block to avoid double-expansion issues.
   - id: deploy
     name: "gcr.io/cloud-builders/gcloud"
-    waitFor: ["push-app", "push-weather-mcp", "push-summary-critic"]
+    waitFor: ["push-app", "push-weather-mcp", "push-wikipedia-mcp", "push-summary-critic"]
     entrypoint: "bash"
     env:
       - "PROJECT_ID=${PROJECT_ID}"
@@ -166,6 +183,8 @@ images:
   - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_IMAGE_NAME}:latest"
   - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/weather-mcp:${BUILD_ID}"
   - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/weather-mcp:latest"
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/wikipedia-mcp:${BUILD_ID}"
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/wikipedia-mcp:latest"
   - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/summary-critic:${BUILD_ID}"
   - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/summary-critic:latest"
 

@@ -1,0 +1,53 @@
+{
+  "eval_set_id": "pitch_panel_okf",
+  "name": "Pitch Panel OKF & Report Evaluation",
+  "description": "Evaluates that the Pitch Panel team consults the OKF knowledge base and saves a report artifact.",
+  "eval_cases": [
+    {
+      "eval_id": "ai_compliance_saas_pitch",
+      "conversation": [
+        {
+          "invocation_id": "inv-pitch-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "We are building AuditPilot, a B2B SaaS platform in Zurich that automates EU AI Act compliance documentation for European mid-market banks. We charge €24,000 ARR per customer, have 4 pilot banks, and are raising €500k for 12% equity."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Report saved: pitch-report-auditpilot.pdf and .md – see the Artifacts panel."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "search_okf_nodes",
+                "args": {}
+              },
+              {
+                "name": "read_okf_node",
+                "args": {}
+              },
+              {
+                "name": "save_document",
+                "args": {}
+              }
+            ],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "pitch_panel_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    }
+  ]
+}

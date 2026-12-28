@@ -17,7 +17,10 @@ weather_mcp_toolset = McpToolset(
 weather_agent = LlmAgent(
     name="weather_agent",
     model=config.DEFAULT_LLM_MODEL,
-    description="Agent that answers questions about the current weather.",
+    description="Agent that answers questions about the current weather and forecasts.",
     instruction=WEATHER_AGENT_INSTRUCTION,
     tools=[weather_mcp_toolset],
 )
+
+# Exposed for `adk web app/agent_repo` and `adk eval`.
+root_agent = weather_agent

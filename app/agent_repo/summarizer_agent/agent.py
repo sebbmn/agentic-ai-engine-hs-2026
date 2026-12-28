@@ -6,12 +6,14 @@ then gets the summary reviewed by an external critic agent (A2A).
     └─ summary_critic    RemoteA2aAgent                → external agent reviews it
 """
 
+import structlog
 from google.adk.agents import LlmAgent, SequentialAgent
 from google.adk.agents.remote_a2a_agent import AGENT_CARD_WELL_KNOWN_PATH, RemoteA2aAgent
 from google.adk.tools import load_artifacts, url_context
 from google.adk.tools.agent_tool import AgentTool
 from google.adk.tools.google_search_tool import GoogleSearchTool
 from google.adk.tools.load_web_page import load_web_page
+from google.adk.tools.mcp_tool import McpToolset, StreamableHTTPConnectionParams
 
 from app import config
 from app.agent_repo.summarizer_agent.prompt import (
@@ -23,6 +25,28 @@ from app.agent_repo.summarizer_agent.state import (
     count_turn,
     get_summary_stats,
     save_summary_preferences,
+)
+
+logger = structlog.get_logger(__name__)
+
+
+class _OptionalMcpToolset(McpToolset):
+    """McpToolset that degrades gracefully if the MCP server is unreachable locally."""
+
+    async def get_tools(self, readonly_context=None):
+        try:
+            return await super().get_tools(readonly_context)
+        except Exception as exc:
+            logger.warning(
+                "Wikipedia MCP server unavailable – continuing without MCP tools",
+                url=config.WIKIPEDIA_MCP_URL,
+                error=str(exc),
+            )
+            return []
+
+
+wikipedia_mcp_toolset = _OptionalMcpToolset(
+    connection_params=StreamableHTTPConnectionParams(url=config.WIKIPEDIA_MCP_URL),
 )
 
 
@@ -55,6 +79,8 @@ summarizer = LlmAgent(
         # Plain Python function tool: fetches the page on *our* server and returns
         # its text. ADK builds the tool schema from the signature and docstring.
         load_web_page,
+        # External MCP server (Wikipedia API) for background context & article summaries.
+        wikipedia_mcp_toolset,
         # State tools: write/read session state via ToolContext (see state.py).
         save_summary_preferences,
         get_summary_stats,
@@ -82,6 +108,9 @@ summarizer_agent = SequentialAgent(
     description="Summarizes texts, documents and web content; an external critic reviews each summary.",
     sub_agents=[summarizer, summary_critic],
 )
+
+# Exposed for `adk web app/agent_repo` and `adk eval`.
+root_agent = summarizer_agent
 
 
 # Display names and icons for the chat UI (one bubble per team member).

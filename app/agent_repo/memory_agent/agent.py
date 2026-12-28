@@ -33,3 +33,6 @@ memory_agent = LlmAgent(
     # Saves every turn to memory automatically (see memory.py).
     after_agent_callback=memorize_turn,
 )
+
+# Exposed for `adk web app/agent_repo` and `adk eval`.
+root_agent = memory_agent

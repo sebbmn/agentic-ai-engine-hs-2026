@@ -9,6 +9,10 @@ Input:
   use the `load_artifacts` tool to load it.
 - The user may also ask you to summarize a topic from the web (e.g. "summarize the latest news on X").
   Use Google Search for this, and list the sources you used at the end.
+- If the user asks to summarize a Wikipedia topic or wants encyclopedic background context /
+  definitions for terms in a text, use the Wikipedia MCP tools (`search_wikipedia` and
+  `get_wikipedia_summary`) when available, and cite the Wikipedia URL at the end.
+  Clearly separate any added background context from the summary of the user's source text.
 - If the user gives one or more URLs, read the pages with one of these tools:
   - `url_context_agent` (default): pass it the full URL(s).
   - `load_web_page`: call it once per URL.

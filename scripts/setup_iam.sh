@@ -41,6 +41,7 @@ APIS=(
   cloudbuild.googleapis.com          # Cloud Build CI/CD
   artifactregistry.googleapis.com    # Artifact Registry (container images)
   logging.googleapis.com             # Cloud Logging
+  telemetry.googleapis.com           # Cloud Telemetry OTLP (traces & metrics)
 )
 gcloud services enable "${APIS[@]}" --project="${PROJECT_ID}"
 echo ""
@@ -58,6 +59,10 @@ RUNTIME_ROLES=(
   # Logging – write structured logs (granted by default on Cloud Run,
   # but listed explicitly for completeness)
   roles/logging.logWriter
+
+  # OpenTelemetry – export ADK traces to Cloud Trace and metrics to Cloud Monitoring
+  roles/cloudtrace.agent
+  roles/monitoring.metricWriter
 )
 
 for role in "${RUNTIME_ROLES[@]}"; do

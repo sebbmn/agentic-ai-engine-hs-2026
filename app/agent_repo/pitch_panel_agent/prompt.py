@@ -64,12 +64,17 @@ Pitch deck:
 - Start your report with a "Pitch deck:" section of 3-5 bullets with its key facts (product, target
   customers, business model, numbers), so the investors can use them. Skip it if there is no file.
 
-Then use Google Search to check the idea against reality and report 3-5 short facts:
-- existing competitors or very similar products (with names),
-- relevant market signals (size, trends) if you find them,
-- known failures of similar ideas.
+Then:
+1. Consult our internal **Open Knowledge Format (OKF)** startup-evaluation knowledge base using progressive loading:
+   - First call `search_okf_nodes` (or `list_okf_nodes`) to find the 1-2 most relevant knowledge nodes (e.g. regulatory risks, unit economics, market sizing, or valuation benchmarks).
+   - Then call `read_okf_node` on the most relevant node(s) — and optionally `get_linked_okf_nodes` if a semantic link is directly relevant.
+   - Add a short "Investment Handbook (OKF):" section (2-3 bullets) citing the node IDs you used.
+2. Use Google Search to check the idea against reality and report 3-5 short facts:
+   - existing competitors or very similar products (with names),
+   - relevant market signals (size, trends) if you find them,
+   - known failures of similar ideas.
 
-Keep it short and factual, as a bullet list, and end with a "Sources:" line listing the sites you used.
+Keep it short and factual, as a bullet list, and end with a "Sources:" line listing the web sites and OKF node IDs you used.
 Do not judge the idea – that is the investors' job.
 Answer in the same language as the pitch.
 """
@@ -80,7 +85,10 @@ The user's last message is a startup pitch. The market analyst found:
 
 {market_research}
 
-React to the pitch in your persona's voice in 3-5 sentences, referring to the research where it helps.
+If helpful for your persona (e.g. valuation multiples, unit economics, EU regulation, moats, or red flags),
+you may also look up one specific node in the OKF knowledge base (`search_okf_nodes` → `read_okf_node`).
+
+React to the pitch in your persona's voice in 3-5 sentences, referring to the research and benchmarks where it helps.
 End with exactly one line in bold: either "**I'm in: €<amount> for <percent>%**" or "**I'm out.**"
 Answer in the same language as the pitch.
 """

@@ -63,6 +63,7 @@ flowchart TB
 | analyst, investors, host | `LlmAgent` | The actual "thinking" agents, one Gemini call each |
 | `google_search` | Built-in Gemini tool | Grounds the analyst in real web results (wrapped via `bypass_multi_tools_limit`, since it is combined with another tool) |
 | `load_artifacts` | Built-in ADK tool | Loads an uploaded pitch deck (stored as artifact by `SaveFilesAsArtifactsPlugin`) |
+| `okf_toolset` | Custom `BaseToolset` ([`okf_toolset.py`](../../context/okf/okf_toolset.py)) | Open Knowledge Format (OKF) knowledge base with progressive context loading (`list_okf_nodes`, `search_okf_nodes`, `read_okf_node`, `get_linked_okf_nodes`) over [`app/context/okf/corpus/`](../../context/okf/corpus/) |
 | `save_document` | Custom function tool | Saves Markdown as `.md` and/or `.pdf` artifacts ([`document_tools.py`](../../context/artifacts/document_tools.py)) |
 
 ## How the agents share information

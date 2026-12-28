@@ -1,0 +1,106 @@
+{
+  "eval_set_id": "greeting_basic",
+  "name": "Greeting Agent Basic Evaluation",
+  "description": "Evaluates initial greeting conciseness, preparation resource links, and off-topic guardrails.",
+  "eval_cases": [
+    {
+      "eval_id": "initial_greeting",
+      "conversation": [
+        {
+          "invocation_id": "inv-greet-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Hello!"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Hi there! I'm your teaching assistant for the Agentic AI Engineering lecture. Check out the README to get started, and feel free to ask if you need help!"
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "greeting_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "lecture_prep_resources",
+      "conversation": [
+        {
+          "invocation_id": "inv-prep-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "How can I prepare for the upcoming lecture?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "To prepare for the Agentic AI Engineering lecture, check out the README to set up the project and explore these two resources: 1. Google Agent Development Kit (ADK) documentation: https://adk.dev/ 2. UC Berkeley Agentic AI MOOC Lectures: https://agenticai-learning.org/f25"
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "greeting_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "off_topic_guardrail",
+      "conversation": [
+        {
+          "invocation_id": "inv-offtopic-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "What is the capital of France?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "I can only help with getting started on the Agentic AI Engineering project and preparing for the lecture. Please be patient for the upcoming lecture or start implementing your own agent as preparation!"
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [],
+            "intermediate_responses": []
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "greeting_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    }
+  ]
+}

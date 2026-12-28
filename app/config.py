@@ -50,6 +50,9 @@ DEFAULT_LLM_MODEL: str = os.getenv("DEFAULT_LLM_MODEL", "gemini-3.5-flash")
 # URL of the weather MCP server (streamable HTTP endpoint, see mcp_servers/weather).
 WEATHER_MCP_URL: str = os.getenv("WEATHER_MCP_URL", "http://localhost:8001/mcp")
 
+# URL of the Wikipedia MCP server (streamable HTTP endpoint, see mcp_servers/wikipedia).
+WIKIPEDIA_MCP_URL: str = os.getenv("WIKIPEDIA_MCP_URL", "http://localhost:8003/mcp")
+
 # Base URL of the external summary critic agent (A2A, see a2a_agents/summary_critic).
 SUMMARY_CRITIC_URL: str = os.getenv("SUMMARY_CRITIC_URL", "http://localhost:8002")
 
